@@ -1,5 +1,5 @@
 #! /bin/bash -vx
-
+			
 if [ "$HOST" = "sprhome" ];  then
    cd /pro/iot/cedes
    node server.js
@@ -10,3 +10,18 @@ else
 fi
 
 echo cedes running
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
