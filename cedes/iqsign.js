@@ -56,6 +56,7 @@ let iqsign_url = "https://sherpa.cs.brown.edu:3336/rest/";
 
 
 
+
 /********************************************************************************/
 /*										*/
 /*	Setup Router								*/
@@ -91,10 +92,10 @@ function authenticate(req,res,next)
 async function addBridge(authdata,bid)
 {
    console.log("IQSIGN ADD BRIDGE",authdata.username,authdata.token,bid);
-   
+
    let username = authdata.username;
    let pat = authdata.token;
-   
+
    let user = users[username];
    if (user == null) {
       user = { username : username, authtoken : pat,
@@ -104,12 +105,12 @@ async function addBridge(authdata,bid)
    else {
       user.bridgeid = bid;
     }
-   
+
    await reauthorize(user);
    if (user.session == null) return false;
-   
+
    await getDevices(user);
-   
+
    return true;
 }
 
@@ -126,11 +127,11 @@ async function reauthorize(user)
    else {
       user.session = session;
     }
-   
+
    let tok1 = config.hasher(user.authtoken);
    let tok2 = config.hasher(tok1 + code);
    console.log("IQSIGN REAUTH ",user.username,user.authtoken,code,tok2,session);
-   
+
    let login = { session: session, username: user.username, accesscode: tok2 };
    let resp1 = await sendToIQsign("POST","login",login);
    if (resp1.status != 'OK') {
@@ -139,7 +140,7 @@ async function reauthorize(user)
    else {
       user.session = resp1.session;
     }
-   
+
    console.log("REAUTHORIZE COMPLETE",user.session);
 }
 
@@ -147,7 +148,7 @@ async function reauthorize(user)
 async function getDevices(user)
 {
    console.log("IQSIGN","Get DEVICES",user);
-   
+
    let names = await getSavedSigns(user);
 
    let resp = await sendToIQsign("POST","signs",{ session : user.session });
@@ -172,11 +173,11 @@ async function getDevices(user)
 	       NAME : "iQsign " + newdev.name,
 	       LABEL : "iQsign " + newdev.name,
 	       DESCRIPTION: "iQsign " + newdev.name,
-               USERDESC: false,
+	       USERDESC: false,
 	       PARAMETERS :  [
 		  { NAME: "savedValues", TYPE: "STRINGLIST", ISSENSOR: false, VOLATILE: true,
-                     SORT: true,
-                     VALUES: names }
+		     SORT: true,
+		     VALUES: names }
 	       ],
 	       TRANSITIONS: [
 		  { NAME : "setSign",
@@ -185,7 +186,7 @@ async function getDevices(user)
 			{ NAME: "setTo",
 			   LABEL: "Set Sign to",
 			   TYPE: "ENUM",
-                           SORT: true,
+			   SORT: true,
 			   RANGEREF: { DEVICE: uid, PARAMETER: "savedValues" }
 			 },
 			 { NAME: "otherText", LABEL: "Other Text", TYPE: "STRING" }
@@ -217,7 +218,7 @@ async function getSavedSigns(user)
    for (let d of resp.data) {
       names.push(d.name);
     }
-   user.saved = names;														
+   user.saved = names;									
    return names;
 }
 
@@ -232,7 +233,7 @@ async function getSavedSigns(user)
 async function handleCommand(bid,uid,devid,command,values)
 {
    console.log("IQSIGN COMMAND",devid,command,values);
-   
+
    let user = users[uid];
    if (user == null) return;
    let sets = null;
@@ -244,9 +245,9 @@ async function handleCommand(bid,uid,devid,command,values)
     }
 
    await reauthorize(user);
-   
+
    console.log("IQSIGN COMMAND VALUES ",values.setTo,values.otherText,values);
-   
+
    for (let dev of user.devices) {
       if (dev.UID == devid) {
 	  switch (command) {
@@ -284,11 +285,11 @@ async function updateValues(user,devid)
    console.log("IQSIGN UPDATE VALUES ",devid,user);
 
    if (user == null || user.devices == null) return;
-   
+
    await reauthorize(user);
-   
+
    await getDevices(user);
-   
+
    await updateAuthedValues(user,devid);
 }
 
@@ -326,7 +327,7 @@ async function pingChecker()
       ulist.push(uid);
     }
    if (users.length == 0) return;
-   
+
    let resp = await sendToIQsign("POST","ping",{ users : ulist });
    console.log("IQSIGN PING",resp);
 
@@ -347,6 +348,7 @@ async function pingChecker()
 
 async function sendToIQsign(method,path,data)
 {
+   // testiqsign();
    let url = iqsign_url + path;
    let body = null;
    let hdrs = { 'Accept' : "application/json" };
@@ -368,17 +370,30 @@ async function sendToIQsign(method,path,data)
 	 method: method,
 	 body : body,
 	 headers: hdrs });
-   
+
    try {
       let rslt = await response.json();
-      
+
       console.log("IQSIGN Recieved back from iQsign",rslt);
-      
+
       return rslt;
     }
    catch (e) {
       return null;
     }
+}
+
+
+function testiqsign()
+{
+   console.log("TESTIQSIGN");
+   let url = "https://sherpa.cs.brown.edu:3336/rest/ping";
+
+   let hdrs = { 'Accept' : "application/json" };
+
+   fetch(url,{ method: "GET", headers: hdrs })
+      .then(res => res.json())
+      .then(json => console.log("TESTIQSIGN",json));
 }
 
 
@@ -398,3 +413,4 @@ exports.handleParameters = handleParameters;
 
 
 /* end of iqsign.js */
+
